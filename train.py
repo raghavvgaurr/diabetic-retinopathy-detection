@@ -20,6 +20,7 @@ from PIL import Image
 from sklearn.metrics import ConfusionMatrixDisplay, classification_report, cohen_kappa_score, confusion_matrix
 from sklearn.model_selection import train_test_split
 
+from analysis import is_trusted, view_probabilities
 from model import CLASSES, FOLDERS, LOW_CONFIDENCE, REFERABLE, build_model, load_model, preprocess
 
 SEED = 42
@@ -84,11 +85,12 @@ def referable_scores(y, pred):
 def evaluate(root, paths, labels, total, sizes, te):
     """Score the saved model file on the test split and write results/."""
     model = load_model(MODEL_FILE)
-    prob = []
+    views = []
     for rows in np.array_split(te, max(1, len(te) // 32)):
         x = torch.stack([preprocess(Image.open(paths[i]).convert("RGB")) for i in rows])
-        prob.append(model(x).softmax(1))
-    prob, y = torch.cat(prob).numpy(), labels[te]
+        views.append(view_probabilities(model, x))
+    views, y = np.concatenate(views), labels[te]
+    prob, trusted = views[:, 0], is_trusted(views)
     pred = prob.argmax(1)
     sure = prob.max(1) >= LOW_CONFIDENCE
     sens, spec = referable_scores(y, pred)
@@ -102,6 +104,9 @@ def evaluate(root, paths, labels, total, sizes, te):
         "low_confidence_share": round(float((~sure).mean()), 4),
         "accuracy_when_confident": round(float((pred == y)[sure].mean()), 4),
         "accuracy_when_low_confidence": round(float((pred == y)[~sure].mean()), 4),
+        "trusted_share": round(float(trusted.mean()), 4),
+        "accuracy_when_trusted": round(float((pred == y)[trusted].mean()), 4),
+        "accuracy_when_not_trusted": round(float((pred == y)[~trusted].mean()), 4),
         "per_class": classification_report(y, pred, target_names=CLASSES, output_dict=True, zero_division=0),
     }
     Path("results").mkdir(exist_ok=True)

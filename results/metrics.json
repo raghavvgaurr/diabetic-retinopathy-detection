@@ -12,6 +12,9 @@
   "low_confidence_share": 0.1901,
   "accuracy_when_confident": 0.8826,
   "accuracy_when_low_confidence": 0.47,
+  "trusted_share": 0.7662,
+  "accuracy_when_trusted": 0.9057,
+  "accuracy_when_not_trusted": 0.4715,
   "per_class": {
     "No DR": {
       "precision": 0.9885057471264368,
